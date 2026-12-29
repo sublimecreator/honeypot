@@ -1,0 +1,7 @@
+ContainerAppConsoleLogs_CL
+| extend r = parse_json(Log_s)
+| where isnotnull(r.status)
+| project seen = TimeGenerated, status = toint(r.status), method = tostring(r.method),
+    path = tostring(r.path), ip = tostring(r.ip), agent = tostring(r.agent),
+    host = tostring(r.host), forwarded = tostring(r.forwarded)
+| order by seen desc

@@ -1,41 +1,48 @@
 # honeypot
 
-A tiny website for Google Cloud Run that exists only to be found and probed by bots. You deploy it, leave it running, and study the attack traffic it collects.
+A tiny website that exists only to be found and probed by bots. You deploy it to Azure, leave it running, and study the attack traffic it collects.
 
-Written for CS458 Web Security at Southern Oregon University, but it works in any Google Cloud project.
+Written for CS458 Web Security at Southern Oregon University, but it works in any Azure subscription.
 
 ## What it creates
 
+Everything goes in one resource group, `cs458-honeypot`.
+
 | Piece | What it does |
 |---|---|
-| Cloud Run service `honeypot` | Serves one page at `/`. Every other path returns `404`; `POST /` returns `405` |
-| Log-based metric `honeypot_warnings` | Counts request logs with severity `WARNING`. Cloud Run gives every 4xx response that severity |
-| Alert policy + email channel | Emails you when there are more than 5 warnings in 60 seconds, a burst no human visitor makes |
-| Log retention: 90 days | Raises the project's `_Default` log bucket from 30 to 90 days, so a term's worth of logs survives |
-
-The service runs at most one instance with 256 MB of memory. A site this small, with this little traffic, should stay within Cloud Run's free tier. Retention beyond 30 days is billed per GiB, and a honeypot logs kilobytes.
+| Container app `honeypot` | Runs `site.py`. `GET /` returns one page; everything else returns `404`. It sleeps when nobody is visiting |
+| Log Analytics workspace `honeypot-logs` | Stores one line of JSON per request, for 90 days |
+| Alert `honeypot-burst` | Emails you when there are more than 5 requests in 5 minutes |
 
 ## Usage
 
-In [Google Cloud Shell](https://shell.cloud.google.com), with your project selected:
+In [Azure Cloud Shell](https://shell.azure.com) (Bash):
 
 ```bash
 git clone https://github.com/sublimecreator/honeypot.git
 cd honeypot
-less honeypot.sh                     # read it before you run it
-bash honeypot.sh deploy              # alerts go to your gcloud account's email
+less Makefile        # read it before you run it
+make deploy          # alerts go to the account you're signed in with
 ```
 
 | Command | What it does |
 |---|---|
-| `bash honeypot.sh deploy [email]` | Deploy everything. The email defaults to your gcloud account |
-| `bash honeypot.sh test` | Send 10 requests for missing pages, to trigger the alert |
-| `bash honeypot.sh status` | Show the URL, metric, alert and log retention |
-| `bash honeypot.sh logs [n]` | Show the last *n* requests (default 25) |
-| `bash honeypot.sh export` | Save every request log to `honeypot-logs.json` |
-| `bash honeypot.sh teardown` | Delete everything this script created and reset retention to 30 days |
+| `make deploy` | Create everything. Safe to run again |
+| `make url` | Show the web address |
+| `make test` | Send 10 requests for missing pages, to trigger the alert |
+| `make status` | Show the site, log retention and alert email |
+| `make logs` | Show the latest 25 requests |
+| `make top` | Show the most-probed paths |
+| `make export` | Save every request to `honeypot-logs.json` |
+| `make teardown` | Delete everything, including the logs |
 
-Set `REGION` to deploy somewhere other than `us-west1`, e.g. `REGION=us-central1 bash honeypot.sh deploy`.
+Options: `make deploy EMAIL=you@example.com REGION=westus2`.
+
+Azure emails you a link to verify your address the first time. You won't get alerts until you click it.
+
+## Cost
+
+Designed to stay inside Azure's monthly free allowances. Container Apps includes 180,000 vCPU-seconds free, which is about 200 hours awake at this size, and the site sleeps when nobody is visiting. Keep an eye on your budget anyway, and run `make teardown` when you're done.
 
 ## Rules
 
