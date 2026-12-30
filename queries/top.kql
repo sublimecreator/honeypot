@@ -1,5 +1,0 @@
-ContainerAppConsoleLogs_CL
-| extend r = parse_json(Log_s)
-| where toint(r.status) >= 400
-| summarize hits = count(), first_seen = min(TimeGenerated) by path = tostring(r.path), agent = tostring(r.agent)
-| top 25 by hits
